@@ -75,6 +75,7 @@ body.drawing #s2 h1,body.drawing #s2 .sub{background:none}
 .spin svg{display:block;margin:auto}
 #s2 .spin svg{animation:hop .5s ease-in-out infinite}
 @keyframes hop{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+.row.me{border-color:#e46a74;background:var(--bg)}
 </style>
 </head>
 <body>
@@ -97,7 +98,8 @@ body.drawing #s2 h1,body.drawing #s2 .sub{background:none}
 <div class="wrap">
 
 <!-- Step 1 -->
-<section id="s1">
+<section id="s0"><div class="bowslot"></div><p class="sub">กำลังโหลด…</p></section>
+<section id="s1" class="hide">
   <div class="bowslot"></div>
   <h1>สุ่มสีของขวัญปีใหม่</h1>
   <p class="sub">มี 10 สีให้ลุ้น · สุ่มได้ครั้งเดียวนะ ✨</p>
@@ -106,7 +108,8 @@ body.drawing #s2 h1,body.drawing #s2 .sub{background:none}
     <div class="dots" id="dots"></div>
     <button id="go">🎲 สุ่มเลย!</button>
   </div>
-  <p class="note">ลิงก์นี้ใช้ได้ครั้งเดียวต่อคน</p>
+  <div id="err" class="note" style="color:#d33"></div>
+  <p class="note">1 ชื่อสุ่มได้ครั้งเดียว</p>
 </section>
 
 <!-- Step 2 -->
@@ -131,23 +134,13 @@ body.drawing #s2 h1,body.drawing #s2 .sub{background:none}
     <b>🎉 Happy New Year 🎉</b>
     <span style="color:var(--sub);font-size:14px">ขอให้ปีใหม่นี้เต็มไปด้วยความสุขและเรื่องดีๆ</span>
   </div>
-  <button class="ghost" id="copy">📨 คัดลอกผล ส่งให้เจ้าของ</button>
-  <p class="note">คุณสุ่มไปแล้ว — เปิดลิงก์นี้อีกครั้งจะเห็นผลเดิม</p>
+  <div class="party" id="sum"><b style="font-size:18px">🎁 ใครได้สีอะไรบ้าง</b><p class="sub" id="cnt" style="margin:6px 0"></p><div class="tally" id="tally"></div><div id="list"></div></div>
+  <p class="sub hide" id="again">ชื่อนี้สุ่มไปแล้ว นี่คือสีเดิมของคุณ 💛</p>
+  <p class="note">เปิดลิงก์อีกครั้งจะเข้าหน้านี้เลย</p>
 </section>
 
-<!-- Owner summary -->
-<section id="s4" class="hide">
-  <div style="font-size:44px">📋</div>
-  <h1>สรุปผลการสุ่ม</h1>
-  <p class="sub" id="cnt">กำลังโหลด…</p>
-  <div class="tally" id="tally"></div>
-  <div id="list"></div>
-  <button class="ghost" id="back">← กลับ</button>
-</section>
 
 </div>
-<button class="adminbtn rstbtn hide" id="rst">🔄 รีเซ็ต (ลองเล่นใหม่)</button>
-<button class="adminbtn hide" id="adm">📋 ดูสรุป</button>
 
 <script>
 var COLORS=[
@@ -155,11 +148,13 @@ var COLORS=[
  {n:"น้ำเงิน",h:"#4a6fd6"},{n:"ม่วง",h:"#b79be8"},{n:"ชมพู",h:"#ff9fc0"},{n:"ขาว",h:"#f7f2e8"},{n:"ดำ",h:"#4a4547"}
 ];
 var KEY="ny-gift-color-v1";
-if(location.hash==="#reset"){try{localStorage.removeItem(KEY)}catch(e){}location.replace(location.pathname+location.search)}
+if(location.hash==="#reset-xmas26"){try{localStorage.removeItem(KEY)}catch(e){}document.cookie=KEY+"=;max-age=0;path=/";location.replace(location.pathname+location.search)}
 var $=function(i){return document.getElementById(i)};
-function show(id){["s1","s2","s3","s4"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}}
-function save(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}}
+function show(id){["s0","s1","s2","s3"].forEach(function(s){$(s).classList.toggle("hide",s!==id)})}
+function load(){try{var v=localStorage.getItem(KEY);if(v)return JSON.parse(v)}catch(e){}
+  var m=document.cookie.match(new RegExp(KEY+"=([^;]+)"));if(m){try{return JSON.parse(decodeURIComponent(m[1]))}catch(e){}}return null}
+function save(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}
+  try{document.cookie=KEY+"="+encodeURIComponent(JSON.stringify(v))+";max-age=31536000;path=/;SameSite=Lax"}catch(e){}}
 
 COLORS.forEach(function(c){var d=document.createElement("div");d.className="dot";d.style.background=c.h;$("dots").appendChild(d)});
 
@@ -223,77 +218,64 @@ function showResult(r,celebrate){
   if(celebrate)confetti();
 }
 
+var API_URL="https://script.google.com/macros/s/AKfycbz40fASBLFS4TyATyuQjaMILFkICg8QHmwM8aJ8gyoHGEL0PE1qimjTGLa-a95H0Mjvww/exec";
+var HAS_API=/^https:\/\//.test(API_URL);
+function api(p){
+  var q=Object.keys(p).map(function(k){return k+"="+encodeURIComponent(p[k])}).join("&");
+  return fetch(API_URL+"?"+q,{redirect:"follow"}).then(function(r){return r.json()});
+}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function clearLocal(){try{localStorage.removeItem(KEY)}catch(e){}document.cookie=KEY+"=;max-age=0;path=/"}
+function renderSummary(rows,me){
+  rows=(rows||[]).filter(function(x){return COLORS[x.i]}).sort(function(a,b){return (a.t||0)-(b.t||0)});
+  $("cnt").textContent=rows.length?("สุ่มแล้ว "+rows.length+" คน"):"ยังไม่มีใครสุ่ม";
+  var tl={};rows.forEach(function(x){tl[x.i]=(tl[x.i]||0)+1});
+  $("tally").innerHTML=COLORS.map(function(c,i){return '<span class="chip"><i style="background:'+c.h+'"></i>'+c.n+' '+(tl[i]||0)+'</span>'}).join("");
+  var m=String(me||"").toLowerCase();
+  $("list").innerHTML=rows.map(function(x){var c=COLORS[x.i];
+    return '<div class="row'+(String(x.nick).toLowerCase()===m?' me':'')+'"><i style="background:'+c.h+'"></i><span>'+esc(x.nick)+'</span><em>'+c.n+'</em></div>'}).join("");
+}
+var timer=null;
+function loadList(me){api({action:"list"}).then(function(d){renderSummary(d.rows,me)}).catch(function(){})}
+function finish(r,fresh){
+  save(r);showResult(r,fresh);
+  $("again").classList.toggle("hide",fresh);
+  if(!HAS_API){$("sum").classList.add("hide");return}
+  if(timer)clearInterval(timer);
+  loadList(r.nick);timer=setInterval(function(){loadList(r.nick)},15000);
+}
+function runDraw(nick){
+  show("s2");startSnow();
+  var resP=HAS_API?api({action:"draw",nick:nick}):Promise.resolve({ok:true,i:Math.floor(Math.random()*COLORS.length),nick:nick});
+  var res=null,fail=false;
+  resP.then(function(d){if(d&&d.ok)res=d;else fail=true},function(){fail=true});
+  var n=0;
+  (function tick(){
+    if(n>70&&!res)fail=true;
+    if(fail){stopSnow();show("s1");$("go").disabled=false;$("err").textContent="เชื่อมต่อไม่ได้ ลองกดสุ่มใหม่อีกครั้งนะ";return}
+    if(n>=22&&res){
+      var r={nick:res.nick||nick,i:res.i};
+      $("spin").innerHTML=box(COLORS[r.i]);
+      setTimeout(function(){stopSnow();$("go").disabled=false;finish(r,!res.existing)},1200);return;
+    }
+    $("spin").innerHTML=box(COLORS[Math.floor(Math.random()*COLORS.length)]);
+    n++;var k=Math.min(n,22);setTimeout(tick,60+k*k*0.9);
+  })();
+}
 $("go").onclick=function(){
   var nick=$("nick").value.trim();
+  $("err").textContent="";
   if(!nick){$("nick").focus();$("nick").style.borderColor="#ff5a6e";return}
-  if(load())return;
-  var pick=Math.floor(Math.random()*COLORS.length);
-  $("go").disabled=true;
-  show("s2");startSnow();
-  var n=0,total=22;
-  (function tick(){
-    var idx=(n===total)?pick:Math.floor(Math.random()*COLORS.length);
-    $("spin").innerHTML=box(COLORS[idx]);
-    n++;
-    if(n<=total){setTimeout(tick,60+n*n*0.9)}
-    else{
-      var r={nick:nick,i:pick};
-      save(r);remoteSave(r);
-      setTimeout(function(){stopSnow();showResult(r,true)},1200);
-    }
-  })();
+  $("go").disabled=true;runDraw(nick);
 };
-
-var prev=load();
-if(prev&&COLORS[prev.i])showResult(prev,false);
-
-var DB=null,UID=null,lastView="s1";
-function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function remoteSave(r){
-  if(!DB||!UID)return;
-  try{DB.collection("draws").doc(UID).set({nick:r.nick,i:r.i,t:Date.now()}).catch(function(){})}catch(e){}
-}
-function renderSummary(docs){
-  var rows=docs.map(function(d){return d.data()}).filter(function(x){return x&&COLORS[x.i]})
-    .sort(function(a,b){return (a.t||0)-(b.t||0)});
-  $("cnt").textContent=rows.length?("มีคนสุ่มแล้ว "+rows.length+" คน"):"ยังไม่มีใครสุ่ม";
-  var tl={};rows.forEach(function(x){tl[x.i]=(tl[x.i]||0)+1});
-  $("tally").innerHTML=COLORS.map(function(c,i){return '<span class="chip"><i style="background:'+c.h+'"></i>'+(tl[i]||0)+'</span>'}).join("");
-  $("list").innerHTML=rows.map(function(x){var c=COLORS[x.i];
-    return '<div class="row"><i style="background:'+c.h+'"></i><span>'+esc(x.nick)+'</span><em>'+esc(c.n)+'</em></div>'}).join("");
-}
-(async function(){
-  try{
-    var u=await claude.use("user"),db=await claude.use("db");
-    if(!db||!u)return;
-    DB=db;UID=await u.id();
-    // one-time across devices for signed-in people
-    if(!load()){
-      try{var s=await db.collection("draws").doc(UID).get();
-        if(s.exists){var d=s.data();if(d&&COLORS[d.i]){save({nick:d.nick,i:d.i});showResult({nick:d.nick,i:d.i},false)}}
-      }catch(e){}
-    }else{remoteSave(load())}
-    if(await u.canEdit()){
-      $("adm").classList.remove("hide");
-      $("rst").classList.remove("hide");
-      $("rst").onclick=async function(){
-        try{localStorage.removeItem(KEY)}catch(e){}
-        try{await db.collection("draws").doc(UID).delete()}catch(e){}
-        $("nick").value="";$("nick").style.borderColor="";
-        $("go").disabled=false;
-        document.body.classList.remove("drawing");$("snow").innerHTML="";
-        show("s1");$("adm").classList.remove("hide");
-      };
-      var unsub=null;
-      $("adm").onclick=function(){
-        lastView=["s1","s3"].filter(function(s){return !$(s).classList.contains("hide")})[0]||"s1";
-        show("s4");$("adm").classList.add("hide");$("rst").classList.add("hide");
-        if(unsub)unsub();
-        unsub=db.collection("draws").onSnapshot(function(q){renderSummary(q.docs)},function(){$("cnt").textContent="โหลดข้อมูลไม่ได้"});
-      };
-      $("back").onclick=function(){show(lastView);$("adm").classList.remove("hide");$("rst").classList.remove("hide")};
-    }
-  }catch(e){}
+(function boot(){
+  var prev=load();
+  if(!prev||!COLORS[prev.i]){show("s1");return}
+  if(!HAS_API){finish(prev,false);return}
+  api({action:"status",nick:prev.nick}).then(function(d){
+    if(d&&d.found)finish({nick:d.nick,i:d.i},false);
+    else{clearLocal();show("s1")}
+  }).catch(function(){finish(prev,false)});
 })();
 
 var BOW='<svg class="bow" viewBox="0 0 300 120" aria-hidden="true"><g fill="none" stroke="#cf343c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)"><path d="M150 52C118 8 52 6 50 44C50 70 112 66 150 52Z"/><path d="M150 52C182 8 248 6 250 44C250 70 188 66 150 52Z"/><path d="M146 58C128 86 92 96 62 116"/><path d="M154 58C172 86 208 96 238 116"/></g><g filter="url(#rough)"><circle cx="150" cy="54" r="12" fill="#cf343c"/></g></svg>';
@@ -323,17 +305,6 @@ makeTree($("tree"),7,true,true);
 [[-20,560,.9,3],[300,520,1.1,5],[40,640,.6,9],[250,660,.55,11],[150,690,.4,13]].forEach(function(t){
   var g=el($("sceneTrees"),"g",{transform:"translate("+t[0]+" "+t[1]+") scale("+t[2]+")"});makeTree(g,t[3],false,false)});
 
-var CL="📨 คัดลอกผล ส่งให้เจ้าของ";
-$("copy").onclick=function(){
-  var r=load();if(!r)return;
-  var t="ผลสุ่มสีของขวัญ: "+r.nick+" ได้สี"+COLORS[r.i].n,ok=false;
-  function done(m){$("copy").textContent=m;setTimeout(function(){$("copy").textContent=CL},2200)}
-  var ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();
-  try{ok=document.execCommand("copy")}catch(e){}ta.remove();
-  if(ok)done("คัดลอกแล้ว ✓");
-  else if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){done("คัดลอกแล้ว ✓")},function(){done(t)});
-  else done(t);
-};
 </script>
 </body>
 </html>
