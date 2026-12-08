@@ -222,7 +222,7 @@ var API_URL="https://script.google.com/macros/s/AKfycbz40fASBLFS4TyATyuQjaMILFkI
 var HAS_API=/^https:\/\//.test(API_URL);
 function api(p){
   var q=Object.keys(p).map(function(k){return k+"="+encodeURIComponent(p[k])}).join("&");
-  return fetch(API_URL+"?"+q,{redirect:"follow"}).then(function(r){return r.json()});
+  return fetch(API_URL+"?"+q,{redirect:"follow"}).then(function(r){return r.text()}).then(function(t){try{return JSON.parse(t)}catch(e){throw new Error("ตอบกลับไม่ใช่ JSON: "+t.replace(/<[^>]*>/g," ").replace(/\s+/g," ").slice(0,80))}});
 }
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function clearLocal(){try{localStorage.removeItem(KEY)}catch(e){}document.cookie=KEY+"=;max-age=0;path=/"}
@@ -247,12 +247,12 @@ function finish(r,fresh){
 function runDraw(nick){
   show("s2");startSnow();
   var resP=HAS_API?api({action:"draw",nick:nick}):Promise.resolve({ok:true,i:Math.floor(Math.random()*COLORS.length),nick:nick});
-  var res=null,fail=false;
-  resP.then(function(d){if(d&&d.ok)res=d;else fail=true},function(){fail=true});
+  var res=null,fail=false,errMsg="";
+  resP.then(function(d){if(d&&d.ok)res=d;else{fail=true;errMsg=(d&&d.error)||"ข้อมูลไม่ถูกต้อง"}},function(e){fail=true;errMsg=String(e&&e.message||e)});
   var n=0;
   (function tick(){
     if(n>70&&!res)fail=true;
-    if(fail){stopSnow();show("s1");$("go").disabled=false;$("err").textContent="เชื่อมต่อไม่ได้ ลองกดสุ่มใหม่อีกครั้งนะ";return}
+    if(fail){stopSnow();show("s1");$("go").disabled=false;$("err").textContent="เชื่อมต่อไม่ได้ ลองกดสุ่มใหม่อีกครั้งนะ ("+(errMsg||"หมดเวลา")+")";return}
     if(n>=22&&res){
       var r={nick:res.nick||nick,i:res.i};
       $("spin").innerHTML=box(COLORS[r.i]);
